@@ -51,8 +51,8 @@ test("package.json has the expected npm and DSH identity", () => {
   assert.equal(pkg.author, "topmindspace");
   assert.ok(pkg.description.length >= 20);
   assert.equal(pkg.publishConfig?.access, "public");
-  assert.equal(pkg.repository?.url, "git+https://github.com/topmindspace/dsh-super-kanban.git");
-  assert.equal(pkg.homepage, "https://github.com/topmindspace/dsh-super-kanban#readme");
+  assert.equal(pkg.repository?.url, "git+https://github.com/houzixu/dsh-task-board.git");
+  assert.equal(pkg.homepage, "https://github.com/houzixu/dsh-task-board#readme");
 });
 
 test("package.json declares the DSH host and client halves", () => {

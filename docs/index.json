@@ -1,12 +1,12 @@
 {
   "format": 1,
   "title": {
-    "en": "TopMindSpace DSH plugins",
-    "zh": "TopMindSpace DSH 插件索引"
+    "en": "Task Board DSH plugins",
+    "zh": "Task Board DSH 插件索引"
   },
   "description": {
-    "en": "Installable plugins for DeepSeek Harness maintained by TopMindSpace.",
-    "zh": "TopMindSpace 维护的 DeepSeek Harness 可安装插件。"
+    "en": "Installable plugins for DeepSeek Harness maintained by the Task Board fork.",
+    "zh": "Task Board fork 维护的 DeepSeek Harness 可安装插件。"
   },
   "metadata": {
     "categories": {
@@ -46,9 +46,9 @@
       },
       "icon": "./icon.svg",
       "author": "topmindspace",
-      "homepage": "https://github.com/topmindspace/dsh-super-kanban#readme",
+      "homepage": "https://github.com/houzixu/dsh-task-board#readme",
       "repository": {
-        "url": "https://github.com/topmindspace/dsh-super-kanban"
+        "url": "https://github.com/houzixu/dsh-task-board"
       },
       "metadata": {
         "category": "productivity",
@@ -71,12 +71,24 @@
       },
       "versions": [
         {
-          "version": "0.11.1",
-          "publishTimestamp": 1795669731,
+          "version": "0.12.0",
+          "publishTimestamp": 1796361274,
           "source": {
             "type": "git",
-            "url": "https://github.com/topmindspace/dsh-super-kanban",
-            "commit": "9c47d41cb0108cb946909e5e7926b5aad33b2889"
+            "url": "https://github.com/houzixu/dsh-task-board",
+            "commit": "13f2600b03bb0ffd7cf55d4d677668e5bc558e0f"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.5 <0.3.0"
+          }
+        },
+        {
+          "version": "0.11.1",
+          "publishTimestamp": 1796361219,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/houzixu/dsh-task-board",
+            "commit": "13f2600b03bb0ffd7cf55d4d677668e5bc558e0f"
           },
           "engines": {
             "dsh": ">=0.2.1-rc.5 <0.3.0"

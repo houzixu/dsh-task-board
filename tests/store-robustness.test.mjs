@@ -16,9 +16,21 @@ import {
   createEmptyState,
   createStore,
   normalizeSettingsPatch,
+  normalizeWorkspaceGoals,
   positiveSeqOrNull,
   truncateTask,
 } from "../server/store.mjs";
+
+test("normalizeWorkspaceGoals trims and dedupes, and drops malformed entries", () => {
+  const goals = normalizeWorkspaceGoals({
+    ws1: { goal: "  ship it  ", done: [" a ", "a", "b", 42, ""], updatedAt: "t" },
+    ws2: "oops",
+    ws3: { goal: 42 },
+  });
+  assert.deepEqual(goals.ws1, { goal: "ship it", done: ["a", "b"], updatedAt: "t" });
+  assert.equal(goals.ws2, undefined);
+  assert.deepEqual(goals.ws3, { goal: "", done: [], updatedAt: null });
+});
 
 function tempHome(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sk-store-"));

@@ -719,14 +719,17 @@ export function createKanbanService({ ctx, aiScanMaxMs, aiCatalogTimeoutMs } = {
     if (registry.diagnostics.length) return state.workspaces;
     const cached = new Map(state.workspaces.map((workspace) => [workspace.id, workspace]));
     const excluded = new Set(state.settings.excludeWorkspaces);
+    const goalOf = (workspace) => state.workspaceGoals[workspace.id] || { goal: "", done: [], updatedAt: null };
     const current = registry.workspaces.map((workspace) => ({
       id: workspace.id, title: workspace.title, path: workspace.path, source: workspace.source,
       sessionCount: cached.get(workspace.id)?.sessionCount ?? workspace.sessionIds.length,
       lastActivityAt: cached.get(workspace.id)?.lastActivityAt ?? 0,
       included: !excluded.has(workspace.id),
+      ...goalOf(workspace),
     }));
     const registered = new Set(current.map((workspace) => workspace.id));
-    return [...current, ...state.workspaces.filter((workspace) => workspace.source === "discovered" && !registered.has(workspace.id))];
+    return [...current, ...state.workspaces.filter((workspace) => workspace.source === "discovered" && !registered.has(workspace.id))
+      .map((workspace) => ({ ...workspace, ...goalOf(workspace) }))];
   }
 
   function computeStats() {
@@ -2939,6 +2942,21 @@ export function createKanbanService({ ctx, aiScanMaxMs, aiCatalogTimeoutMs } = {
       }, payload);
       state.projects.push(project);
       return project;
+    },
+
+    "workspace.goal.update"(payload) {
+      const workspaceId = typeof payload.workspaceId === "string" ? payload.workspaceId : "";
+      const workspace = boardWorkspaces().find((item) => item.id === workspaceId);
+      if (!workspace) throw notFound(t("工作区不存在"));
+      const patch = payload.patch && typeof payload.patch === "object" && !Array.isArray(payload.patch) ? payload.patch : payload;
+      const current = state.workspaceGoals[workspaceId] || { goal: "", done: [], updatedAt: null };
+      const next = {
+        goal: Object.hasOwn(patch, "goal") ? goalText(patch.goal) : current.goal,
+        done: Object.hasOwn(patch, "done") ? goalItems(patch.done) : current.done,
+        updatedAt: new Date().toISOString(),
+      };
+      state.workspaceGoals[workspaceId] = next;
+      return { ...workspace, ...next };
     },
 
     "project.update"(payload) {

@@ -239,6 +239,7 @@ export function createEmptyState() {
     savedAt: new Date().toISOString(),
     tasks: [],
     projects: [],
+    workspaceGoals: {},
     settings: { ...DEFAULT_SETTINGS },
     usage: emptyUsage(),
     ignoredSessions: [],
@@ -535,6 +536,23 @@ function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Per-workspace goal documents (workspace id → { goal, done, updatedAt }). */
+export function normalizeWorkspaceGoals(value) {
+  const result = {};
+  if (!isRecord(value)) return result;
+  for (const [id, entry] of Object.entries(value)) {
+    if (typeof id !== "string" || !id || !isRecord(entry)) continue;
+    result[id] = {
+      goal: typeof entry.goal === "string" ? clipText(entry.goal.trim(), GOAL_TEXT_LIMIT) : "",
+      done: [...new Set((Array.isArray(entry.done) ? entry.done : [])
+        .map((item) => (typeof item === "string" ? clipText(item.trim(), 200) : ""))
+        .filter(Boolean))].slice(0, 20),
+      updatedAt: typeof entry.updatedAt === "string" ? entry.updatedAt : null,
+    };
+  }
+  return result;
+}
+
 /** Task records from untrusted JSON; non-objects are dropped, not crashed on. */
 function taskList(value) {
   return (Array.isArray(value) ? value : []).filter(isRecord);
@@ -770,6 +788,7 @@ export function createStore({ dshHome, logger } = {}) {
     // keep only records with the shape the rest of the service assumes.
     target.tasks = taskList(raw.tasks);
     target.projects = projects;
+    if (isRecord(raw.workspaceGoals)) target.workspaceGoals = normalizeWorkspaceGoals(raw.workspaceGoals);
     if (isRecord(raw.settings)) {
       target.settings = normalizeAiRoutePair({
         ...DEFAULT_SETTINGS,

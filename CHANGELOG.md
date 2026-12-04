@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-04
+
+### 新增
+
+- **工作区项目目标**：按工作区记录「项目目标」与「完成标准」，看板顶部的目标按钮打开编辑弹窗，任务分组标题直接显示目标；数据存于看板状态，不依赖自建项目，与仓库里的 `docs/planning/PROJECT_GOAL.md` 对应。
+- **任务编号筛选**：任务标题前缀支持 `[R1]` / `[D1]`，卡片显示编号徽标，工具栏可按目标阶段（R）筛选，并校验标题编号格式。
+- **Workspace goals**: record a goal and definition-of-done per workspace from the board header, shown on task group headers; stored in board state so it works without custom projects and mirrors `docs/planning/PROJECT_GOAL.md`.
+- **[R?][D?] task refs**: release/definition prefixes on task titles surface as card badges and a release filter.
+
+### 变更
+
+- 仓库身份切换到 fork（`houzixu/dsh-task-board`），保留 MIT 与上游署名；市场索引和文档链接同步指向 fork。
+
 ## [0.11.1] - 2026-11-26
 
 ### 修复与改进
@@ -586,7 +599,8 @@ workspace into a maintainable task board.
   v0.5.0 model requests go through the DSH native model service — see the
   current SECURITY.md.)*
 
-[Unreleased]: https://github.com/topmindspace/dsh-super-kanban/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/houzixu/dsh-task-board/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/houzixu/dsh-task-board/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/topmindspace/dsh-super-kanban/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/topmindspace/dsh-super-kanban/compare/v0.10.8...v0.11.0
 [0.10.8]: https://github.com/topmindspace/dsh-super-kanban/compare/v0.10.7...v0.10.8

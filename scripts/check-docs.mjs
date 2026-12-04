@@ -33,8 +33,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const REPO = "https://github.com/topmindspace/dsh-super-kanban";
-const RAW = "https://raw.githubusercontent.com/topmindspace/dsh-super-kanban/main/";
+const REPO = "https://github.com/houzixu/dsh-task-board";
+const RAW = "https://raw.githubusercontent.com/houzixu/dsh-task-board/main/";
 const BLOB = `${REPO}/blob/main/`;
 
 /** Public Markdown that ships with the repository (relative to the root). */

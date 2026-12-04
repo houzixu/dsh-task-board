@@ -200,6 +200,10 @@ window.__ModuleLoader__.load({
   "检查草稿后由你发送。新会话草稿放入后会关联到当前任务。": "Review and send the draft yourself. A new session is linked to this task after its draft is placed.",
   "工作目的": "Work purpose",
   "目标工作区": "Target workspace",
+  "工作区目标": "Workspace goal",
+  "工作区不存在": "Workspace not found",
+  "目标已保存": "Goal saved",
+  "为工作区记录项目目标和完成标准；看板会把它当作这个仓库的“为什么做”和“做到什么算完”。": "Record the goal and definition of done for a workspace; the board treats them as why this repo exists and what counts as finished.",
   "选择工作区": "Select workspace",
   "目标会话": "Target session",
   "提示词放入位置": "Prompt destination",
@@ -3513,6 +3517,7 @@ button.sk-task-row-main{cursor:pointer}
 .sk-workspace-group{margin-bottom:10px}
 .sk-workspace-group summary{cursor:pointer;font-weight:600;font-size:13px;padding:8px 2px}
 .sk-workspace-group summary span{font-size:12px;color:var(--sk-ink-3);margin-inline-start:8px}
+.sk-workspace-group summary .sk-ws-goal{max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
 .sk-maintenance{display:grid;align-content:start;gap:10px}
 .sk-management-card{border:1px solid var(--sk-line);border-radius:10px;padding:12px;background:var(--sk-surface);min-width:0}
 .sk-management-card h3{font-size:14px;margin:0 0 8px}
@@ -6773,10 +6778,13 @@ button.sk-task-row-main{cursor:pointer}
         mode === "attention" && tasks.length ? t("当前没有待处理事项") : emptyText,
         !preset && (mode !== "attention" || !tasks.length) ? h("button", { className: "sk-text", type: "button", onClick: onClear }, clearLabel) : null);
       if (mode === "hierarchy") {
-        return h("div", { className: "sk-collection" }, [...taskHierarchy(sorted)].map(([workspaceId, { title, rows }]) =>
-          h("details", { key: workspaceId, className: "sk-workspace-group", open: true },
-            h("summary", null, title, h("span", null, rows.length)),
-            h("ul", { className: "sk-task-list" }, rows.map(({ task, depth }) => row(task, depth))))));
+        return h("div", { className: "sk-collection" }, [...taskHierarchy(sorted)].map(([workspaceId, { title, rows }]) => {
+          const workspaceGoal = (workspaces.find((workspace) => workspace.id === workspaceId)?.goal || "").trim();
+          return h("details", { key: workspaceId, className: "sk-workspace-group", open: true },
+            h("summary", null, title, h("span", null, rows.length),
+              workspaceGoal ? h("span", { className: "sk-ws-goal", title: workspaceGoal }, workspaceGoal) : null),
+            h("ul", { className: "sk-task-list" }, rows.map(({ task, depth }) => row(task, depth))));
+        }));
       }
       return h("div", { className: "sk-collection" },
         attentionUnlinked.length > 0 ? h("div", { className: "sk-attention-unlinked" },
@@ -7667,6 +7675,56 @@ button.sk-task-row-main{cursor:pointer}
             h("button", { className: "sk-btn primary", type: "submit", disabled: busy || changes.conflicts.length > 0 || !draft.name.trim() }, busy ? t("保存中…") : t("保存项目")))));
     }
 
+    function WorkspaceGoalModal({ workspaces, workspaceId, onClose, onSave }) {
+      const initial = workspaces.find((item) => item.id === workspaceId) || workspaces[0] || null;
+      const [draft, setDraft] = React.useState(initial ? {
+        workspaceId: initial.id, goal: initial.goal || "", doneText: (initial.done || []).join("\n"),
+      } : null);
+      const [error, setError] = React.useState("");
+      const [busy, setBusy] = React.useState(false);
+      const dialogRef = React.useRef(null);
+      const titleId = React.useId();
+      useDialogFocus(dialogRef, onClose);
+      useBodyScrollLock();
+      if (!draft) return null;
+      const pick = (id) => {
+        const workspace = workspaces.find((item) => item.id === id);
+        if (!workspace) return;
+        setDraft({ workspaceId: id, goal: workspace.goal || "", doneText: (workspace.done || []).join("\n") });
+      };
+      const save = async (event) => {
+        event.preventDefault();
+        if (busy) return;
+        const done = draft.doneText.split("\n").map((line) => line.trim()).filter(Boolean);
+        setBusy(true);
+        setError("");
+        try {
+          await command("workspace.goal.update", { workspaceId: draft.workspaceId, patch: { goal: draft.goal, done } });
+          await onSave();
+        } catch (cause) {
+          setError(cause.message);
+        } finally {
+          setBusy(false);
+        }
+      };
+      return h("div", { className: "sk-modal-mask", onMouseDown: (event) => event.target === event.currentTarget && onClose() },
+        h("form", { className: "sk-modal", ref: dialogRef, role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, onSubmit: save },
+          h("h3", { id: titleId }, t("工作区目标")),
+          h("div", { className: "sk-modal-body" },
+            h("label", { className: "sk-field" }, t("选择工作区"),
+              h("select", { className: "sk-select", value: draft.workspaceId, onChange: (event) => pick(event.target.value) },
+                workspaces.map((workspace) => h("option", { key: workspace.id, value: workspace.id }, workspace.title)))),
+            h("p", { className: "sub" }, t("为工作区记录项目目标和完成标准；看板会把它当作这个仓库的“为什么做”和“做到什么算完”。")),
+            h("label", { className: "sk-field" }, t("项目目标"), h("textarea", { className: "sk-textarea", rows: 3, maxLength: 2000,
+              placeholder: t("为什么做、做到什么程度算成功"), value: draft.goal, onChange: (event) => setDraft((value) => ({ ...value, goal: event.target.value })) })),
+            h("label", { className: "sk-field" }, t("完成标准"), h("textarea", { className: "sk-textarea", rows: 4,
+              placeholder: t("每行一条，做到这些就算完成"), value: draft.doneText, onChange: (event) => setDraft((value) => ({ ...value, doneText: event.target.value })) })),
+            error ? h("p", { role: "alert", className: "sk-error-detail" }, error) : null),
+          h("div", { className: "sk-modal-foot" },
+            h("button", { className: "sk-btn ghost", type: "button", onClick: onClose }, t("取消")),
+            h("button", { className: "sk-btn primary", type: "submit", disabled: busy }, busy ? t("保存中…") : t("保存")))));
+    }
+
     async function readChatReply({ mode, input, context, reference, signal, onEvent }) {
       const response = await fetch(new URL(`${API}/chat`, document.baseURI), {
         method: "POST", credentials: "same-origin", headers: localeHeaders({ "Content-Type": "application/json" }),
@@ -8406,6 +8464,7 @@ button.sk-task-row-main{cursor:pointer}
       const [drawerId, setDrawerId] = React.useState(null);
       const [newTaskStatus, setNewTaskStatus] = React.useState(null);
       const [projectEditor, setProjectEditor] = React.useState(null);
+      const [goalEditor, setGoalEditor] = React.useState(false);
       const [chatOpen, setChatOpen] = React.useState(false);
       const [chatSeed, setChatSeed] = React.useState(() => null);
       const [modelOpen, setModelOpen] = React.useState(false);
@@ -8953,6 +9012,7 @@ button.sk-task-row-main{cursor:pointer}
           h(Icon, { name, size: 15 }),
         );
       const settingsButton = actionIcon("settings", t("设置"), () => setSettingsOpen(true));
+      const goalButton = actionIcon("target", t("工作区目标"), () => setGoalEditor(true));
       const currentModel = selectedModelLabel(aiRoute);
       const modelButton = h("button", { type: "button", className: cx("sk-iconbtn-v3 sk-model-trigger", aiRoute?.ok === false && "is-warn"),
         "aria-label": t("选择模型"), title: aiRoute?.message || modelLabel(aiRoute?.provider, aiRoute?.model) || currentModel, onClick: openModel },
@@ -8976,7 +9036,7 @@ button.sk-task-row-main{cursor:pointer}
           statsLine),
         h("div", { className: "sk-header-actions" },
           !isNarrow && mode !== "projects" ? searchField : null,
-          scanRunning ? null : scanButton, modelButton, chatButton, settingsButton,
+          scanRunning ? null : scanButton, goalButton, modelButton, chatButton, settingsButton,
           h(SurfaceSwitch, { value: surface, onChange: switchSurface }),
           mode === "projects" || selectedProject?.archived ? null : surface === "side" || isNarrow
             ? actionIcon("plus", t("新建任务"), () => setNewTaskStatus("backlog"), "is-primary")
@@ -9307,6 +9367,11 @@ button.sk-task-row-main{cursor:pointer}
               onClose: () => setProjectEditor(null),
               onChanged: () => reload(true),
               onSave: async () => { setProjectEditor(null); pushToast(t("项目已保存"), "info"); await reload(true); } })
+          : null,
+        goalEditor
+          ? h(WorkspaceGoalModal, { key: "workspace-goal", workspaces, workspaceId: filters.workspace || "",
+              onClose: () => setGoalEditor(false),
+              onSave: async () => { setGoalEditor(false); pushToast(t("目标已保存"), "info"); await reload(true); } })
           : null,
         chatOpen ? h(QuickChat, { route: aiRoute, modelOpen, onModel: openModel, host, sessionId, seed: chatSeed, pushToast,
           workspaceId: quickCapturePayload("", tasks, sessionId).workspaceId || filters.workspace || undefined,

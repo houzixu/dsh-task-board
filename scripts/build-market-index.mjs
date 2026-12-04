@@ -22,10 +22,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { MARKET_INDEX_PATH, deriveIndexUrl, normalizeRepositoryUrl, validateMarketIndex } from "./validate.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const INDEX_TITLE = { en: "TopMindSpace DSH plugins", zh: "TopMindSpace DSH 插件索引" };
+export const INDEX_TITLE = { en: "Task Board DSH plugins", zh: "Task Board DSH 插件索引" };
 export const INDEX_DESCRIPTION = {
-  en: "Installable plugins for DeepSeek Harness maintained by TopMindSpace.",
-  zh: "TopMindSpace 维护的 DeepSeek Harness 可安装插件。",
+  en: "Installable plugins for DeepSeek Harness maintained by the Task Board fork.",
+  zh: "Task Board fork 维护的 DeepSeek Harness 可安装插件。",
 };
 
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;

@@ -8,7 +8,7 @@ import { buildMarketIndex, compareSemver, readPackage, syncIcon } from "../scrip
 import { MarketIndexError, deriveIndexUrl, normalizeRepositoryUrl, validateMarketIndex } from "../scripts/validate.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const INDEX_URL = "https://topmindspace.github.io/dsh-super-kanban/index.json";
+const INDEX_URL = "https://houzixu.github.io/dsh-task-board/index.json";
 const COMMIT_A = "0123456789abcdef0123456789abcdef01234567";
 const COMMIT_B = "fedcba9876543210fedcba9876543210fedcba98";
 
@@ -19,7 +19,7 @@ function clone(value) {
 }
 
 test("repository metadata normalizes to a canonical URL", () => {
-  assert.equal(normalizeRepositoryUrl(pkg), "https://github.com/topmindspace/dsh-super-kanban");
+  assert.equal(normalizeRepositoryUrl(pkg), "https://github.com/houzixu/dsh-task-board");
   assert.equal(deriveIndexUrl(pkg), INDEX_URL);
 });
 
@@ -27,8 +27,8 @@ test("buildMarketIndex produces a valid git-source format-1 index", () => {
   const index = buildMarketIndex({ pkg, source: "git", commit: COMMIT_A, publishTimestamp: 1_700_000_000 });
   const validated = validateMarketIndex(index, INDEX_URL);
   assert.equal(validated.format, 1);
-  assert.equal(validated.title.en, "TopMindSpace DSH plugins");
-  assert.equal(validated.title.zh, "TopMindSpace DSH 插件索引");
+  assert.equal(validated.title.en, "Task Board DSH plugins");
+  assert.equal(validated.title.zh, "Task Board DSH 插件索引");
   const plugin = validated.plugins[0];
   assert.equal(plugin.name, "dsh-super-kanban");
   assert.equal(plugin.title.en, "Super Kanban");
@@ -38,14 +38,14 @@ test("buildMarketIndex produces a valid git-source format-1 index", () => {
     assert.equal(plugin.title[language], meta.title);
     assert.equal(plugin.description[language], meta.description);
   }
-  assert.equal(plugin.icon, "https://topmindspace.github.io/dsh-super-kanban/icon.svg");
+  assert.equal(plugin.icon, "https://houzixu.github.io/dsh-task-board/icon.svg");
   assert.equal(plugin.metadata.category, "productivity");
   assert.deepEqual(plugin.metadata.labels, ["kanban", "ai"]);
-  assert.equal(plugin.repository.url, "https://github.com/topmindspace/dsh-super-kanban");
+  assert.equal(plugin.repository.url, "https://github.com/houzixu/dsh-task-board");
   assert.equal(plugin.versions.length, 1);
   assert.deepEqual(plugin.versions[0].source, {
     type: "git",
-    url: "https://github.com/topmindspace/dsh-super-kanban",
+    url: "https://github.com/houzixu/dsh-task-board",
     commit: COMMIT_A,
   });
   assert.equal(plugin.versions[0].publishTimestamp, 1_700_000_000);
@@ -152,7 +152,7 @@ test("the committed docs/index.json is valid format 1 when present", (context) =
     plugin.versions.some((entry) => entry.version === pkg.version),
     `index must include the current version ${pkg.version}`,
   );
-  assert.equal(plugin.repository.url, "https://github.com/topmindspace/dsh-super-kanban");
+  assert.equal(plugin.repository.url, "https://github.com/houzixu/dsh-task-board");
   assert.ok(fs.existsSync(path.join(ROOT, "docs", "icon.svg")), "docs/icon.svg must accompany the index");
 });
 
