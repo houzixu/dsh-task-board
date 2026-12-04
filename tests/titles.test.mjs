@@ -7,6 +7,7 @@ import {
   titleBigrams,
   titleCharOverlap,
   titleMergeScore,
+  titleRefs,
 } from "../server/titles.mjs";
 
 test("normalizeTitleKey strips punctuation, spacing and case", () => {
@@ -53,4 +54,14 @@ test("titleMergeScore takes the discounted character overlap", () => {
     assert.equal(titleMergeScore(left, right), Math.max(bigram, chars));
   }
   assert.equal(titleMergeScore("AB", "AB"), 1);
+});
+
+test("titleRefs reads optional [R][D] planning prefixes", () => {
+  assert.deepEqual(titleRefs("[R1][D3] 完成发布"), { release: "R1", done: "D3" });
+  assert.deepEqual(titleRefs("  [r2][d12]  修复"), { release: "R2", done: "D12" });
+  assert.deepEqual(titleRefs("[R1] 只带阶段"), { release: "R1", done: null });
+  assert.deepEqual(titleRefs("[D7] 只带标准"), { release: null, done: "D7" });
+  assert.equal(titleRefs("普通任务，[R1] 出现在中间"), null);
+  assert.equal(titleRefs("[RD1] 不是合法前缀"), null);
+  assert.equal(titleRefs(""), null);
 });

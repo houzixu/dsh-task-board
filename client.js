@@ -605,6 +605,9 @@ window.__ModuleLoader__.load({
   "为什么做、做到什么程度算成功": "Why this project exists and what success looks like",
   "每行一条，做到这些就算完成": "One per line; meeting all of them means done",
   "完成标准（{0}）": "Definition of done ({0})",
+  "目标阶段": "Target stage",
+  "目标阶段 {0}": "Target stage {0}",
+  "完成标准条目 {0}": "Done criterion {0}",
   "归档项目（保留任务）": "Archive project (keep tasks)",
   "保存项目": "Save project",
   "当前看板版本不支持快聊": "This board version does not support quick chat",
@@ -3553,6 +3556,8 @@ button.sk-task-row-main{cursor:pointer}
 .sk-project-card h3{font-size:15px}
 .sk-project-metrics,.sk-chat-status{font-size:12px;color:var(--sk-ink-2)}
 .sk-project-card progress{width:100%;height:6px;accent-color:var(--sk-green)}
+.sk-card-ref{font-size:10px;font-weight:600;line-height:1;padding:2px 5px;border-radius:4px;border:1px solid var(--sk-line);color:var(--sk-ink-2)}
+.sk-card-ref.is-done{color:var(--sk-ink-3)}
 .sk-project-note{font-size:13px;line-height:1.5;max-height:8em;overflow:auto}
 .sk-project-goal{font-size:13px;line-height:1.55;color:var(--sk-ink-2);white-space:pre-wrap;max-height:6em;overflow:auto}
 .sk-project-done summary{cursor:pointer;font-size:12px;color:var(--sk-ink-3)}
@@ -4271,6 +4276,8 @@ button.sk-task-row-main{cursor:pointer}
         h(
           "div",
           { className: "sk-card-meta-v3" },
+          task.refs?.release ? h("span", { className: "sk-card-ref", title: t("目标阶段 {0}", [task.refs.release]) }, task.refs.release) : null,
+          task.refs?.done ? h("span", { className: "sk-card-ref is-done", title: t("完成标准条目 {0}", [task.refs.done]) }, task.refs.done) : null,
           h("span", { className: "sk-card-ws", title: [taskScopeLabel(task), task.workspacePath].filter(Boolean).join(" · ") }, taskScopeLabel(task) || t("未分组")),
           h("span", { className: "sk-card-ws-sep" }, "·"),
           h("span", { className: "sk-card-time" }, relTime(task.lastActivityAt)),
@@ -6480,7 +6487,7 @@ button.sk-task-row-main{cursor:pointer}
     /* ================================ page ================================ */
 
     const FILTERS_KEY = "dsh-super-kanban:filters";
-    const EMPTY_FILTERS = { workspace: "", project: "", activity: "recent", running: false, priority: "", source: "", tag: "", query: "", showArchived: false };
+    const EMPTY_FILTERS = { workspace: "", project: "", activity: "recent", running: false, priority: "", source: "", tag: "", ref: "", query: "", showArchived: false };
 
     function readFilters(surface) {
       try {
@@ -6495,6 +6502,7 @@ button.sk-task-row-main{cursor:pointer}
           priority: ["P0", "P1", "P2", "P3"].includes(parsed.priority) ? parsed.priority : "",
           source: ["ai", "manual"].includes(parsed.source) ? parsed.source : "",
           tag: String(parsed.tag || ""),
+          ref: String(parsed.ref || ""),
           query: String(parsed.query || ""),
           showArchived: parsed.showArchived === true,
         };
@@ -8556,9 +8564,10 @@ button.sk-task-row-main{cursor:pointer}
       const selectedWorkspace = workspaces.find((workspace) => workspace.id === filters.workspace);
       const stats = (data && data.stats) || { byStatus: {}, doneRate: 0, total: 0 };
       const usage = usageOf(data);
-      const activeFilterCount = [filters.priority, filters.source, filters.tag, filters.showArchived, filters.running, projects.length && filters.workspace, isNarrow && filters.query.trim()].filter(Boolean).length;
+      const activeFilterCount = [filters.priority, filters.source, filters.tag, filters.ref, filters.showArchived, filters.running, projects.length && filters.workspace, isNarrow && filters.query.trim()].filter(Boolean).length;
       const clearFilters = () => setFilters({ ...EMPTY_FILTERS });
       const tags = React.useMemo(() => allTags(tasks.filter((task) => !task.archived)), [tasks]);
+      const releases = React.useMemo(() => [...new Set(tasks.filter((task) => !task.archived).map((task) => task.refs?.release).filter(Boolean))].sort(), [tasks]);
       // I5：筛选下拉的「有效值」范围（与渲染的选项一致）：工作区按「未排除」、标签按当前任务集合。
       const workspaceFilterIds = React.useMemo(
         () => new Set(workspaces.filter((workspace) => workspace.included !== false).map((workspace) => workspace.id)),
@@ -8574,11 +8583,12 @@ button.sk-task-row-main{cursor:pointer}
         setFilters((current) => {
           const workspaceGone = Boolean(current.workspace) && workspaceKnown && !workspaceFilterIds.has(current.workspace);
           const tagGone = Boolean(current.tag) && tagsKnown && !tags.includes(current.tag);
+          const refGone = Boolean(current.ref) && tasksKnown && !releases.includes(current.ref);
           const projectGone = current.project && current.project !== "__none" && !projects.some((project) => project.id === current.project);
-          if (!workspaceGone && !tagGone && !projectGone) return current;
-          return { ...current, workspace: workspaceGone ? "" : current.workspace, tag: tagGone ? "" : current.tag, project: projectGone ? "" : current.project };
+          if (!workspaceGone && !tagGone && !refGone && !projectGone) return current;
+          return { ...current, workspace: workspaceGone ? "" : current.workspace, tag: tagGone ? "" : current.tag, ref: refGone ? "" : current.ref, project: projectGone ? "" : current.project };
         });
-      }, [data, workspaceFilterIds, tags, workspaces.length, tasks.length, projects]);
+      }, [data, workspaceFilterIds, tags, releases, workspaces.length, tasks.length, projects]);
 
       const cutoff = activityCutoff(settings.initialDays, nowTick);
       const historicalIds = React.useMemo(() => new Set(tasks.filter((task) => isHistoricalTask(task, cutoff)).map((task) => task.id)), [tasks, cutoff]);
@@ -8592,6 +8602,7 @@ button.sk-task-row-main{cursor:pointer}
           if (filters.running && !taskRunningLabel(task)) return false;
           if (filters.priority && task.priority !== filters.priority) return false;
           if (filters.tag && !(task.tags || []).includes(filters.tag)) return false;
+          if (filters.ref && task.refs?.release !== filters.ref) return false;
           if (filters.source === "ai" && task.origin === "manual") return false;
           if (filters.source === "manual" && task.origin !== "manual") return false;
           if (terms.length) {
@@ -9125,6 +9136,19 @@ button.sk-task-row-main{cursor:pointer}
                             ? [filters.tag, ...tags.slice(0, 24)]
                             : tags.slice(0, 24)
                           ).map((tag) => h("option", { key: tag, value: tag }, tag)),
+                        ),
+                      )
+                    : null,
+                  releases.length
+                    ? h(
+                        "div",
+                        { className: "sk-filter-row" },
+                        h("div", { className: "sk-filter-label" }, t("目标阶段")),
+                        h(
+                          "div",
+                          { className: "sk-filter-chips" },
+                          h("button", { type: "button", "aria-pressed": !filters.ref, className: cx("sk-chip", !filters.ref && "on"), onClick: () => setFilters((value) => ({ ...value, ref: "" })) }, t("全部")),
+                          releases.map((release) => h("button", { key: release, type: "button", "aria-pressed": filters.ref === release, className: cx("sk-chip", filters.ref === release && "on"), onClick: () => setFilters((value) => ({ ...value, ref: value.ref === release ? "" : release })) }, release)),
                         ),
                       )
                     : null,

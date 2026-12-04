@@ -34,7 +34,7 @@ import { analyzeSessionRules, isCasualConversation, normalizeAnalysis, STALE_SES
 import { createLlmAnalyzer } from "./analyzer-llm.mjs";
 import { llmOf } from "./native-llm.mjs";
 import { badRequest, classifyError, clipText, conflict, decodeId, isStringArray, json, notFound, readBody } from "./http.mjs";
-import { titleMergeScore } from "./titles.mjs";
+import { titleMergeScore, titleRefs } from "./titles.mjs";
 import { editRelation, issueKey } from "./task-relations.mjs";
 import { dateOnly, goalItems, goalText, notesText, NOTES_LIMIT, PROJECT_NAME_LIMIT } from "./projects.mjs";
 import { createQuickChat } from "./quick-chat.mjs";
@@ -834,8 +834,11 @@ export function createKanbanService({ ctx, aiScanMaxMs, aiCatalogTimeoutMs } = {
     return {
       ok: true,
       generatedAt: new Date().toISOString(),
-      tasks: textProjection.tasks(state.tasks).map((task) => task.origin === "auto" && task.sessions?.length &&
-        task.sessions.every(({ id }) => isCasualSession(cache.sessions[id]?.meta)) ? { ...task, casualConversation: true } : task),
+      tasks: textProjection.tasks(state.tasks).map((task) => {
+        const shaped = task.origin === "auto" && task.sessions?.length &&
+          task.sessions.every(({ id }) => isCasualSession(cache.sessions[id]?.meta)) ? { ...task, casualConversation: true } : task;
+        return { ...shaped, refs: titleRefs(shaped.title) };
+      }),
       projects: state.projects,
       writeOverlaps: fileWriteOverlaps(),
       storage: { writable: !storageFailed, savedAt: state.savedAt, requiresRestart: loaded.stateWriteBlocked },

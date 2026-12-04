@@ -312,6 +312,16 @@ test("an interrupted first scan remains visible after restart and retries as a f
 /* Basic routes                                                        */
 /* ------------------------------------------------------------------ */
 
+test("task payload exposes [R][D] refs parsed from the title", async (t) => {
+  const { service } = await setup(t);
+  const created = await command(service, "task.create", { title: "[R2][D5] 完成发布" });
+  assert.equal(created.status, 200);
+  const tasks = (await request(service, {})).json.tasks;
+  assert.deepEqual(tasks.find((item) => item.id === created.json.data.id).refs, { release: "R2", done: "D5" });
+  const plain = await command(service, "task.create", { title: "普通任务" });
+  assert.equal((await request(service, {})).json.tasks.find((item) => item.id === plain.json.data.id).refs, null);
+});
+
 test("projects own manual planning fields, bulk assignment and future automatic cards", async (t) => {
   const { home, service } = await setup(t, { withSessions: true });
   await command(service, "scan.start");

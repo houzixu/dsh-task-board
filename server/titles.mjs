@@ -46,3 +46,19 @@ export function titleCharOverlap(left, right) {
 export function titleMergeScore(left, right) {
   return Math.max(titleBigramSimilarity(left, right), titleCharOverlap(left, right) * 0.9);
 }
+
+/**
+ * Optional planning refs at the start of a title: `[R1][D3]`.
+ * R = release/milestone (`[R1]`), D = definition-of-done item (`[D3]`).
+ * Case-insensitive, either part may be omitted, and only the title prefix is
+ * scanned so a `[R1]` mentioned mid-sentence stays ordinary text.
+ */
+export function titleRefs(value) {
+  const text = String(value || "");
+  const match = text.match(/^\s*(?:\[(R\d{1,2})\])?\s*(?:\[(D\d{1,3})\])?/i);
+  if (!match || (!match[1] && !match[2])) return null;
+  return {
+    release: match[1] ? match[1].toUpperCase() : null,
+    done: match[2] ? match[2].toUpperCase() : null,
+  };
+}
