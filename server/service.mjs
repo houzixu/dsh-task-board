@@ -4103,6 +4103,16 @@ export function createKanbanService({ ctx, aiScanMaxMs, aiCatalogTimeoutMs } = {
         return;
       }
       if (route === "/state" && method === "GET") {
+        // Opening/refreshing the board must never show data older than ~30s:
+        // make a pending auto scan due now (the 15s min interval still applies).
+        const now = Date.now();
+        const lastScan = Date.parse(state.settings.lastScanAt || "") || 0;
+        if (state.settings.autoScan && !scanPromise && !aiBusy && !loaded.stateWriteBlocked &&
+            now - (Number(lastScanStartedAt) || 0) > 30_000 && now - lastScan > 30_000) {
+          turnScanSettledAt = now;
+          turnScanDeadline = now + TURN_SCAN_MAX_WAIT_MS;
+          maybeAutoScan();
+        }
         json(res, 200, buildStatePayload());
         return;
       }
@@ -4279,6 +4289,24 @@ export function createKanbanService({ ctx, aiScanMaxMs, aiCatalogTimeoutMs } = {
     if (turnDue || now - last >= interval) startScan("incremental");
   }
 
+  /**
+   * Debounced scan trigger for live activity (first user message / tool calls).
+   * A brand-new session has no card until a scan parses it, and a bound card
+   * only reflects fresh work after a scan; waiting for turn/end leaves the
+   * board empty or stale for the whole turn.
+   */
+  function scheduleLiveScan(sessionId) {
+    if (!sessionId || !state.settings.autoScan) return;
+    if (stopped || scanPromise || loaded.stateWriteBlocked) return;
+    if (state.ignoredSessions.includes(sessionId) || state.suppressedSessions.includes(sessionId)) return;
+    // Subagent churn must not drive scans; an unknown session (brand-new) is allowed.
+    const meta = metaForSessionId(sessionId);
+    if (meta && (meta.origin === "subagent" || Number(meta.delegationDepth) > 0)) return;
+    const now = Date.now();
+    turnScanSettledAt = now + TURN_SETTLE_MS;
+    turnScanDeadline ||= now + TURN_SCAN_MAX_WAIT_MS;
+  }
+
   function start() {
     if (stopped || autoTimer) return;
     subscribeAiCatalogEvents();
@@ -4314,6 +4342,13 @@ export function createKanbanService({ ctx, aiScanMaxMs, aiCatalogTimeoutMs } = {
               time: Number(event.time) > 0 ? Number(event.time) : Date.now(),
             });
           }
+          scheduleLiveScan(id);
+          return;
+        }
+        if (event.type === "user/message") {
+          // A brand-new session has no card until a scan parses it; waiting for
+          // turn/end would leave the board empty for the whole first turn.
+          scheduleLiveScan(id);
           return;
         }
         if (event.type !== "turn/end") return;
