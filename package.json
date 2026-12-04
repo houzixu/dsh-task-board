@@ -34,13 +34,13 @@
   ],
   "author": "topmindspace",
   "license": "MIT",
-  "homepage": "https://github.com/topmindspace/dsh-super-kanban#readme",
+  "homepage": "https://github.com/houzixu/dsh-task-board#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/topmindspace/dsh-super-kanban.git"
+    "url": "git+https://github.com/houzixu/dsh-task-board.git"
   },
   "bugs": {
-    "url": "https://github.com/topmindspace/dsh-super-kanban/issues"
+    "url": "https://github.com/houzixu/dsh-task-board/issues"
   },
   "engines": {
     "dsh": ">=0.2.1-rc.5 <0.3.0",
