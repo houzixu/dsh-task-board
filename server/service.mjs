@@ -4105,9 +4105,11 @@ export function createKanbanService({ ctx, aiScanMaxMs, aiCatalogTimeoutMs } = {
       if (route === "/state" && method === "GET") {
         // Opening/refreshing the board must never show data older than ~30s:
         // make a pending auto scan due now (the 15s min interval still applies).
+        // Only once a first scan has happened: a never-scanned board keeps its
+        // idle "waiting for first scan" message instead of scanning every read.
         const now = Date.now();
         const lastScan = Date.parse(state.settings.lastScanAt || "") || 0;
-        if (state.settings.autoScan && !scanPromise && !aiBusy && !loaded.stateWriteBlocked &&
+        if (state.settings.autoScan && lastScan > 0 && !scanPromise && !aiBusy && !loaded.stateWriteBlocked &&
             now - (Number(lastScanStartedAt) || 0) > 30_000 && now - lastScan > 30_000) {
           turnScanSettledAt = now;
           turnScanDeadline = now + TURN_SCAN_MAX_WAIT_MS;
