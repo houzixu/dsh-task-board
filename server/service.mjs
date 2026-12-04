@@ -2959,6 +2959,41 @@ export function createKanbanService({ ctx, aiScanMaxMs, aiCatalogTimeoutMs } = {
       return { ...workspace, ...next };
     },
 
+    /** Decompose the workspace goal into task drafts (LLM). Nothing is persisted here. */
+    async "workspace.plan"(payload) {
+      const workspaceId = typeof payload.workspaceId === "string" ? payload.workspaceId : "";
+      const workspace = boardWorkspaces().find((item) => item.id === workspaceId);
+      if (!workspace) throw notFound(t("工作区不存在"));
+      const record = state.workspaceGoals[workspaceId] || { goal: "", done: [] };
+      const goal = goalText(record.goal);
+      if (!goal) throw badRequest(t("请先填写项目目标"));
+      const openTasks = state.tasks
+        .filter((task) => !task.archived && task.workspaceId === workspaceId && task.status !== "done")
+        .map((task) => ({ title: task.title, status: task.status, goal: task.goal?.text || "" }));
+      const signal = acquireAiTask();
+      try {
+        const route = resolveAiRoute();
+        const dailyRemaining = dailyAiRemaining();
+        if (!state.settings.aiEnabled || !route.ok || dailyRemaining <= 0) {
+          throw badRequest(t("AI 暂不可用，请先在设置里启用 AI 并确认模型路由"));
+        }
+        analyzer.resetBudget(Math.min(perScanAiLimit(), dailyRemaining, 1));
+        const result = await analyzer.plan({
+          provider: route.provider,
+          model: route.model,
+          goal,
+          done: record.done,
+          tasks: openTasks,
+          signal,
+        });
+        persistExplicitAiUsage(result);
+        if (!result.ok) throw badRequest(t("拆解失败：") + (result.error || result.code));
+        return { summary: result.summary || "", tasks: result.tasks };
+      } finally {
+        releaseAiTask();
+      }
+    },
+
     "project.update"(payload) {
       const project = state.projects.find((item) => item.id === payload.id);
       if (!project) throw notFound(t("项目不存在"));

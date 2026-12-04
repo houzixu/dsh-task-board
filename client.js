@@ -1185,7 +1185,31 @@ window.__ModuleLoader__.load({
   "权限级别：{0}": "Permission scope: {0}",
   "高权限执行：{0}（将突破默认沙箱限制，请仔细核对命令）": "Elevated execution ({0}): runs outside the default sandbox. Review the command carefully.",
   "重试读取": "Retry",
-  "已提交决定，等待会话同步…": "Decision submitted; waiting for session sync…"
+  "已提交决定，等待会话同步…": "Decision submitted; waiting for session sync…",
+  "拆解成任务": "Break into tasks",
+  "拆解中…": "Breaking down…",
+  "AI 生成下一步任务": "Generate next tasks with AI",
+  "按目标和完成标准生成任务草稿；勾选后写入看板，可以再改。": "Draft tasks from the goal and done criteria; checked drafts are written to the board and can be edited later.",
+  "模型没有给出可执行任务，补充目标细节后再试。": "The model returned no actionable tasks. Add more goal detail and try again.",
+  "创建 {0} 个任务": "Create {0} tasks",
+  "工作区目标：已设置，点击查看或修改": "Workspace goal: set — click to view or edit",
+  "工作区目标：点击设置目标与完成标准": "Workspace goal: click to set the goal and done criteria",
+  "已创建 {0} 个任务": "Created {0} tasks",
+  "你是项目任务规划引擎。输入是项目目标、完成标准与当前未完成任务。": "You are a project task planner. The input is the project goal, the done criteria and the current open tasks.",
+  "把目标拆解成接下来要做的任务卡：只输出一个 JSON 对象，不要 markdown，不要解释。结构：": "Break the goal into task cards to do next: output only one JSON object, no markdown, no explanation. Shape:",
+  "{ \"summary\":\"≤60字拆解思路\", \"tasks\":[ { \"title\":\"≤40字 动词开头\", \"goal\":\"≤100字 验收标准\", \"priority\":\"P0|P1|P2|P3\", \"nextSteps\":[\"≤60字\"] } ] }": "{ \"summary\":\"<=60 chars plan rationale\", \"tasks\":[ { \"title\":\"<=40 chars, verb-first\", \"goal\":\"<=100 chars acceptance\", \"priority\":\"P0|P1|P2|P3\", \"nextSteps\":[\"<=60 chars\"] } ] }",
+  "1. 输出 3-6 张任务卡，按执行顺序排列；依赖前面的任务时在 goal 里说明。": "1. Output 3-6 task cards in execution order; when a task depends on an earlier one, say so in goal.",
+  "2. title 必须以动词开头，具体可执行；不要重复已有任务，也不要生成纯记录性任务。": "2. Titles must start with a verb and be concrete; do not repeat existing tasks or produce record-keeping-only tasks.",
+  "3. 完成标准逐条映射到任务，保证做完这些任务就能满足标准。": "3. Map every done criterion to a task so completing the tasks satisfies the criteria.",
+  "4. priority：阻塞验收的 P0/P1，其余 P2；最多一张 P0。": "4. priority: P0/P1 for work blocking acceptance, otherwise P2; at most one P0.",
+  "5. 不要输出与目标无关的任务；没有可拆解内容时 tasks 为空数组。": "5. Skip tasks unrelated to the goal; use an empty tasks array when nothing can be broken down.",
+  "项目目标：\n{0}\n\n完成标准：\n{1}\n\n当前未完成任务：\n{2}\n\n输出 JSON。": "Project goal:\n{0}\n\nDone criteria:\n{1}\n\nCurrent open tasks:\n{2}\n\nOutput JSON.",
+  "（未设置）": "(not set)",
+  "（暂无）": "(none)",
+  "注意：上一次输出不是合法 JSON。请严格输出完整闭合的 JSON 对象：{\"summary\":\"...\",\"tasks\":[...]}，不要 markdown 代码块。": "Note: your previous output was not valid JSON. Output one complete JSON object strictly: {\"summary\":\"...\",\"tasks\":[...]} with no markdown code block.",
+  "请先填写项目目标": "Fill in the project goal first",
+  "AI 暂不可用，请先在设置里启用 AI 并确认模型路由": "AI is unavailable. Enable AI in settings and check the model route first.",
+  "拆解失败：": "Breakdown failed: "
 });
     const createTranslator = function createTranslator(catalog, language = "en") {
   return function translate(source, values = []) {
@@ -3518,6 +3542,21 @@ button.sk-task-row-main{cursor:pointer}
 .sk-workspace-group summary{cursor:pointer;font-weight:600;font-size:13px;padding:8px 2px}
 .sk-workspace-group summary span{font-size:12px;color:var(--sk-ink-3);margin-inline-start:8px}
 .sk-workspace-group summary .sk-ws-goal{max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+.sk-iconbtn-v3.sk-goal-entry{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 10px;border:1px solid var(--sk-line);border-radius:8px}
+.sk-iconbtn-v3.sk-goal-entry.has-goal{color:var(--sk-accent);border-color:color-mix(in srgb,var(--sk-accent) 45%,transparent)}
+.sk-goal-entry-label{font-size:12px;font-weight:600;white-space:nowrap}
+.sk-goal-modal{width:min(680px,92vw)}
+.sk-goal-plan{margin-top:16px;border:1px solid var(--sk-line);border-radius:10px;padding:12px}
+.sk-goal-plan-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}
+.sk-goal-plan-title{font-weight:600;font-size:13px}
+.sk-goal-plan-summary{margin:6px 0;font-size:12px;color:color-mix(in srgb,var(--sk-ink) 70%,transparent)}
+.sk-goal-plan-list{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-height:260px;overflow:auto}
+.sk-goal-plan-item{display:flex;align-items:flex-start;gap:8px;padding:6px;border-radius:8px;background:color-mix(in srgb,var(--sk-ink) 3%,transparent);cursor:pointer}
+.sk-goal-plan-item input{margin-top:3px}
+.sk-goal-plan-item-main{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.sk-goal-plan-item-title{font-size:13px;font-weight:500}
+.sk-goal-plan-item-goal{font-size:11px;color:color-mix(in srgb,var(--sk-ink) 60%,transparent)}
+.sk-goal-plan-pri{font-size:11px;font-weight:600;color:var(--sk-accent);flex:none}
 .sk-maintenance{display:grid;align-content:start;gap:10px}
 .sk-management-card{border:1px solid var(--sk-line);border-radius:10px;padding:12px;background:var(--sk-surface);min-width:0}
 .sk-management-card h3{font-size:14px;margin:0 0 8px}
@@ -7675,31 +7714,39 @@ button.sk-task-row-main{cursor:pointer}
             h("button", { className: "sk-btn primary", type: "submit", disabled: busy || changes.conflicts.length > 0 || !draft.name.trim() }, busy ? t("保存中…") : t("保存项目")))));
     }
 
-    function WorkspaceGoalModal({ workspaces, workspaceId, onClose, onSave }) {
+    function WorkspaceGoalModal({ workspaces, workspaceId, onClose, onSave, onCreated }) {
       const initial = workspaces.find((item) => item.id === workspaceId) || workspaces[0] || null;
       const [draft, setDraft] = React.useState(initial ? {
         workspaceId: initial.id, goal: initial.goal || "", doneText: (initial.done || []).join("\n"),
       } : null);
       const [error, setError] = React.useState("");
       const [busy, setBusy] = React.useState(false);
+      const [planning, setPlanning] = React.useState(false);
+      const [creating, setCreating] = React.useState(false);
+      const [planSummary, setPlanSummary] = React.useState("");
+      const [drafts, setDrafts] = React.useState(null);
       const dialogRef = React.useRef(null);
       const titleId = React.useId();
       useDialogFocus(dialogRef, onClose);
       useBodyScrollLock();
       if (!draft) return null;
+      const doneOf = (value) => value.doneText.split("\n").map((line) => line.trim()).filter(Boolean);
+      const persistGoal = () => command("workspace.goal.update", { workspaceId: draft.workspaceId, patch: { goal: draft.goal, done: doneOf(draft) } });
       const pick = (id) => {
         const workspace = workspaces.find((item) => item.id === id);
         if (!workspace) return;
         setDraft({ workspaceId: id, goal: workspace.goal || "", doneText: (workspace.done || []).join("\n") });
+        setDrafts(null);
+        setPlanSummary("");
+        setError("");
       };
       const save = async (event) => {
         event.preventDefault();
         if (busy) return;
-        const done = draft.doneText.split("\n").map((line) => line.trim()).filter(Boolean);
         setBusy(true);
         setError("");
         try {
-          await command("workspace.goal.update", { workspaceId: draft.workspaceId, patch: { goal: draft.goal, done } });
+          await persistGoal();
           await onSave();
         } catch (cause) {
           setError(cause.message);
@@ -7707,8 +7754,49 @@ button.sk-task-row-main{cursor:pointer}
           setBusy(false);
         }
       };
+      const planNow = async () => {
+        if (planning || busy) return;
+        setPlanning(true);
+        setError("");
+        setDrafts(null);
+        setPlanSummary("");
+        try {
+          await persistGoal();
+          const result = await command("workspace.plan", { workspaceId: draft.workspaceId });
+          setPlanSummary(result.summary || "");
+          setDrafts((result.tasks || []).map((task, index) => ({ ...task, key: `${index}-${task.title}`, checked: true })));
+        } catch (cause) {
+          setError(cause.message);
+        } finally {
+          setPlanning(false);
+        }
+      };
+      const createDrafts = async () => {
+        if (creating || busy || !drafts) return;
+        const chosen = drafts.filter((item) => item.checked);
+        if (!chosen.length) return;
+        setCreating(true);
+        setError("");
+        try {
+          for (const item of chosen) {
+            await command("task.create", {
+              title: item.title,
+              goal: item.goal,
+              priority: item.priority,
+              status: "backlog",
+              workspaceId: draft.workspaceId,
+              notes: (item.nextSteps || []).join("\n"),
+            });
+          }
+          await onCreated(chosen.length);
+        } catch (cause) {
+          setError(cause.message);
+        } finally {
+          setCreating(false);
+        }
+      };
       return h("div", { className: "sk-modal-mask", onMouseDown: (event) => event.target === event.currentTarget && onClose() },
-        h("form", { className: "sk-modal", ref: dialogRef, role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, onSubmit: save },
+        h("form", { className: "sk-modal sk-goal-modal", ref: dialogRef, role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, onSubmit: save },
           h("h3", { id: titleId }, t("工作区目标")),
           h("div", { className: "sk-modal-body" },
             h("label", { className: "sk-field" }, t("选择工作区"),
@@ -7719,10 +7807,32 @@ button.sk-task-row-main{cursor:pointer}
               placeholder: t("为什么做、做到什么程度算成功"), value: draft.goal, onChange: (event) => setDraft((value) => ({ ...value, goal: event.target.value })) })),
             h("label", { className: "sk-field" }, t("完成标准"), h("textarea", { className: "sk-textarea", rows: 4,
               placeholder: t("每行一条，做到这些就算完成"), value: draft.doneText, onChange: (event) => setDraft((value) => ({ ...value, doneText: event.target.value })) })),
+            h("div", { className: "sk-goal-plan" },
+              h("div", { className: "sk-goal-plan-head" },
+                h("span", { className: "sk-goal-plan-title" }, t("拆解成任务")),
+                h("button", { type: "button", className: "sk-btn", onClick: planNow, disabled: planning || busy || !draft.goal.trim() },
+                  planning ? t("拆解中…") : t("AI 生成下一步任务"))),
+              h("p", { className: "sub" }, t("按目标和完成标准生成任务草稿；勾选后写入看板，可以再改。")),
+              planSummary ? h("p", { className: "sk-goal-plan-summary" }, planSummary) : null,
+              drafts
+                ? h("div", { className: "sk-goal-plan-list" },
+                    !drafts.length ? h("p", { className: "sub" }, t("模型没有给出可执行任务，补充目标细节后再试。")) :
+                    drafts.map((item) => h("label", { key: item.key, className: "sk-goal-plan-item" },
+                      h("input", { type: "checkbox", checked: item.checked,
+                        onChange: (event) => setDrafts((list) => list.map((entry) => entry.key === item.key ? { ...entry, checked: event.target.checked } : entry)) }),
+                      h("span", { className: "sk-goal-plan-item-main" },
+                        h("span", { className: "sk-goal-plan-item-title" }, item.title),
+                        item.goal ? h("span", { className: "sk-goal-plan-item-goal" }, item.goal) : null),
+                      h("span", { className: "sk-goal-plan-pri" }, item.priority))))
+                : null),
             error ? h("p", { role: "alert", className: "sk-error-detail" }, error) : null),
           h("div", { className: "sk-modal-foot" },
             h("button", { className: "sk-btn ghost", type: "button", onClick: onClose }, t("取消")),
-            h("button", { className: "sk-btn primary", type: "submit", disabled: busy }, busy ? t("保存中…") : t("保存")))));
+            h("button", { className: "sk-btn primary", type: "submit", disabled: busy }, busy ? t("保存中…") : t("保存")),
+            drafts && drafts.length
+              ? h("button", { className: "sk-btn primary", type: "button", onClick: createDrafts, disabled: creating || busy },
+                  creating ? t("创建中…") : t("创建 {0} 个任务", [drafts.filter((item) => item.checked).length]))
+              : null)));
     }
 
     async function readChatReply({ mode, input, context, reference, signal, onEvent }) {
@@ -9012,7 +9122,11 @@ button.sk-task-row-main{cursor:pointer}
           h(Icon, { name, size: 15 }),
         );
       const settingsButton = actionIcon("settings", t("设置"), () => setSettingsOpen(true));
-      const goalButton = actionIcon("target", t("工作区目标"), () => setGoalEditor(true));
+      const activeWorkspace = workspaces.find((item) => item.id === filters.workspace) || null;
+      const goalButton = h("button", { type: "button", className: cx("sk-iconbtn-v3 sk-goal-entry", activeWorkspace?.goal && "has-goal"),
+        "aria-label": t("工作区目标"), title: activeWorkspace?.goal ? t("工作区目标：已设置，点击查看或修改") : t("工作区目标：点击设置目标与完成标准"),
+        onClick: () => setGoalEditor(true) },
+        h(Icon, { name: "target", size: 15 }), h("span", { className: "sk-goal-entry-label" }, t("目标")));
       const currentModel = selectedModelLabel(aiRoute);
       const modelButton = h("button", { type: "button", className: cx("sk-iconbtn-v3 sk-model-trigger", aiRoute?.ok === false && "is-warn"),
         "aria-label": t("选择模型"), title: aiRoute?.message || modelLabel(aiRoute?.provider, aiRoute?.model) || currentModel, onClick: openModel },
@@ -9371,7 +9485,8 @@ button.sk-task-row-main{cursor:pointer}
         goalEditor
           ? h(WorkspaceGoalModal, { key: "workspace-goal", workspaces, workspaceId: filters.workspace || "",
               onClose: () => setGoalEditor(false),
-              onSave: async () => { setGoalEditor(false); pushToast(t("目标已保存"), "info"); await reload(true); } })
+              onSave: async () => { setGoalEditor(false); pushToast(t("目标已保存"), "info"); await reload(true); },
+              onCreated: async (count) => { setGoalEditor(false); pushToast(t("已创建 {0} 个任务", [count]), "success"); await reload(true); } })
           : null,
         chatOpen ? h(QuickChat, { route: aiRoute, modelOpen, onModel: openModel, host, sessionId, seed: chatSeed, pushToast,
           workspaceId: quickCapturePayload("", tasks, sessionId).workspaceId || filters.workspace || undefined,

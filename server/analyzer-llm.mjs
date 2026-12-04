@@ -23,6 +23,7 @@ import { t } from "./i18n.mjs";
 import { llmOf, streamOnce, TIMEOUT_MS, MAX_OUTPUT_TOKENS } from "./native-llm.mjs";
 import { setTimeout as delayFor } from "node:timers/promises";
 const POLISH_OUTPUT_TOKENS = 800;
+const PLANNER_OUTPUT_TOKENS = 1600;
 const MAX_ATTEMPTS = 3;
 const MAX_RETRY_DELAY_MS = 10_000;
 
@@ -68,6 +69,43 @@ function SYSTEM_PROMPT() {
 
 function POLISH_SYSTEM_PROMPT() {
   return t("你是提示词润色助手。把用户给出的「继续任务」提示词改写得更清晰、可执行：保留原意与所有事实，补充验收标准与汇报要求，不要添加新需求，不要解释，只输出润色后的提示词正文（≤600字）。");
+}
+
+function PLANNER_SYSTEM_PROMPT() {
+  return [
+    t("你是项目任务规划引擎。输入是项目目标、完成标准与当前未完成任务。"),
+    t("把目标拆解成接下来要做的任务卡：只输出一个 JSON 对象，不要 markdown，不要解释。结构："),
+    t("{ \"summary\":\"≤60字拆解思路\", \"tasks\":[ { \"title\":\"≤40字 动词开头\", \"goal\":\"≤100字 验收标准\", \"priority\":\"P0|P1|P2|P3\", \"nextSteps\":[\"≤60字\"] } ] }"),
+    t("规则："),
+    t("1. 输出 3-6 张任务卡，按执行顺序排列；依赖前面的任务时在 goal 里说明。"),
+    t("2. title 必须以动词开头，具体可执行；不要重复已有任务，也不要生成纯记录性任务。"),
+    t("3. 完成标准逐条映射到任务，保证做完这些任务就能满足标准。"),
+    t("4. priority：阻塞验收的 P0/P1，其余 P2；最多一张 P0。"),
+    t("5. 不要输出与目标无关的任务；没有可拆解内容时 tasks 为空数组。"),
+  ].join("\n");
+}
+
+function validatePlan(payload) {
+  const summary = typeof payload?.summary === "string" ? payload.summary.trim().slice(0, 200) : "";
+  const list = Array.isArray(payload?.tasks) ? payload.tasks : null;
+  if (!list) return { error: "tasks-required" };
+  const tasks = [];
+  for (const item of list.slice(0, 8)) {
+    const title = typeof item?.title === "string" ? item.title.trim() : "";
+    if (!title) continue;
+    const priority = ["P0", "P1", "P2", "P3"].includes(item?.priority) ? item.priority : "P2";
+    const nextSteps = Array.isArray(item?.nextSteps)
+      ? item.nextSteps.filter((step) => typeof step === "string" && step.trim()).slice(0, 3).map((step) => step.trim().slice(0, 120))
+      : [];
+    tasks.push({
+      title: title.slice(0, 80),
+      goal: typeof item?.goal === "string" ? item.goal.trim().slice(0, 200) : "",
+      priority,
+      nextSteps,
+    });
+  }
+  if (!tasks.length) return { error: "no-tasks" };
+  return { summary, tasks };
 }
 
 /**
@@ -234,6 +272,70 @@ export function createLlmAnalyzer({ ctx, logger, reserveUnit = () => true } = {}
   }
 
   /**
+   * Plan tasks from a project goal (workspace.plan). Uses the same LLM route,
+   * budget and JSON-repair policy as analyze(), but returns task drafts only.
+   */
+  async function plan({ provider, model, goal, done = [], tasks = [], signal } = {}) {
+    if (signal?.aborted) return { ok: false, error: "aborted", code: "aborted" };
+    const goalText = typeof goal === "string" ? goal.trim() : "";
+    if (!goalText) return { ok: false, error: "goal-required", code: "invalid-input" };
+    const llm = llmOf(ctx);
+    if (!llm) return { ok: false, error: "llm service unavailable", code: "llm-unavailable" };
+    if (!provider || !model) return { ok: false, error: "provider and model are required", code: "no-route" };
+    if (budget.calls >= budget.limit || !reserveUnit()) return { ok: false, error: "call-budget-exhausted", code: "budget" };
+    const doneLines = Array.isArray(done) ? done.slice(0, 20).map((item, index) => `${index + 1}. ${String(item).slice(0, 200)}`) : [];
+    const taskLines = Array.isArray(tasks) ? tasks.slice(0, 30).map((item) => `- ${String(item.title || "").slice(0, 80)} [${item.status || "?"}] ${String(item.goal || "").slice(0, 80)}`) : [];
+    const userText = t("项目目标：\n{0}\n\n完成标准：\n{1}\n\n当前未完成任务：\n{2}\n\n输出 JSON。", [
+      goalText.slice(0, 4000),
+      doneLines.join("\n") || t("（未设置）"),
+      taskLines.join("\n") || t("（暂无）"),
+    ]);
+    const messages = [{ role: "user", content: [{ type: "text", text: userText }] }];
+    const correctionMessage = {
+      role: "user",
+      content: [{ type: "text", text: t("注意：上一次输出不是合法 JSON。请严格输出完整闭合的 JSON 对象：{\"summary\":\"...\",\"tasks\":[...]}，不要 markdown 代码块。") }],
+    };
+    let lastExtractFailed = false;
+    let lastError = null;
+    budget.calls += 1;
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+      const attemptMessages = lastExtractFailed ? [...messages, correctionMessage] : messages;
+      const outcome = await streamOnce({ llm, provider, model, system: PLANNER_SYSTEM_PROMPT(), messages: attemptMessages, signal, maxTokens: PLANNER_OUTPUT_TOKENS });
+      budget.attempts += 1;
+      if (!outcome.ok) {
+        lastError = { code: outcome.code, error: outcome.message || outcome.code };
+        if (outcome.code === "aborted") return { ok: false, error: "aborted", code: "aborted" };
+        if (outcome.code === "truncated" || outcome.code === "tool-calls") break;
+        if (RETRYABLE_CODES.has(outcome.code) && attempt < MAX_ATTEMPTS - 1) {
+          const delay = Number(outcome.retryAfterMs) > 0 ? Math.min(Number(outcome.retryAfterMs), MAX_RETRY_DELAY_MS) : 800 * (attempt + 1);
+          try {
+            await delayFor(delay, undefined, { signal });
+          } catch (error) {
+            if (error?.name !== "AbortError") throw error;
+            return { ok: false, error: "aborted", code: "aborted" };
+          }
+          continue;
+        }
+        break;
+      }
+      budget.tokens += outcome.usage.totalTokens;
+      const parsed = extractJsonObject(outcome.text);
+      if (!parsed) {
+        lastExtractFailed = true;
+        lastError = { code: "json", error: "json-extract-failed" };
+        continue;
+      }
+      const validated = validatePlan(parsed);
+      if (validated.error) {
+        lastError = { code: "schema", error: validated.error };
+        continue;
+      }
+      return { ok: true, summary: validated.summary, tasks: validated.tasks, usage: outcome.usage, model, provider };
+    }
+    return { ok: false, error: lastError?.error || "llm-failed", code: lastError?.code || "llm-failed" };
+  }
+
+  /**
    * Optional one-shot prompt polish (task.polishPrompt). Counts against the
    * same budget and returns ok:false instead of throwing when unavailable.
    */
@@ -265,6 +367,7 @@ export function createLlmAnalyzer({ ctx, logger, reserveUnit = () => true } = {}
 
   return {
     analyze,
+    plan,
     polish,
     hasService,
     resetBudget: (limit = 40) => {
@@ -275,4 +378,4 @@ export function createLlmAnalyzer({ ctx, logger, reserveUnit = () => true } = {}
   };
 }
 
-export { SYSTEM_PROMPT, POLISH_SYSTEM_PROMPT, TIMEOUT_MS, MAX_OUTPUT_TOKENS };
+export { SYSTEM_PROMPT, POLISH_SYSTEM_PROMPT, PLANNER_SYSTEM_PROMPT, TIMEOUT_MS, MAX_OUTPUT_TOKENS };
