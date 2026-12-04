@@ -6681,7 +6681,7 @@ button.sk-task-row-main{cursor:pointer}
       return groups;
     }
 
-    function TaskCollection({ mode, tasks, projects = [], signals, unlinkedPending = [], onOpen, taskActions, openSession, reload, pushToast, emptyText, onClear, clearLabel, initialPreset = "", onOrganizeReview }) {
+    function TaskCollection({ mode, tasks, projects = [], workspaces = [], signals, unlinkedPending = [], onOpen, taskActions, openSession, reload, pushToast, emptyText, onClear, clearLabel, initialPreset = "", onOrganizeReview }) {
       const [checked, setChecked] = React.useState([]);
       const [busy, setBusy] = React.useState(false);
       const [status, setStatus] = React.useState("");
@@ -9266,7 +9266,7 @@ button.sk-task-row-main{cursor:pointer}
           : mode === "artifacts"
             ? h(ArtifactsView, { tasks: visible, host, desktopFiles, pushToast, onOpen: setDrawerId })
             : mode !== "board"
-              ? h(TaskCollection, { key: mode === "list" ? `${mode}:${listPreset}` : mode, mode, tasks: visible, projects, signals, unlinkedPending: scopedUnlinkedPending, onOpen: setDrawerId, taskActions, openSession: openAttentionSession, reload, pushToast,
+              ? h(TaskCollection, { key: mode === "list" ? `${mode}:${listPreset}` : mode, mode, tasks: visible, projects, workspaces, signals, unlinkedPending: scopedUnlinkedPending, onOpen: setDrawerId, taskActions, openSession: openAttentionSession, reload, pushToast,
                   initialPreset: mode === "list" ? listPreset : "",
                   onOrganizeReview: () => { setListPreset("review"); setMode("list"); },
                   emptyText: sessionId && currentOnly ? t("当前会话还没有关联任务") : t("没有匹配的任务"),
