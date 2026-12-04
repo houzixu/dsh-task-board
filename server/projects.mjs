@@ -2,6 +2,9 @@ import { clipText } from "./http.mjs";
 
 export const PROJECT_NAME_LIMIT = 60;
 export const NOTES_LIMIT = 4000;
+export const GOAL_TEXT_LIMIT = 2000;
+export const GOAL_ITEM_LIMIT = 20;
+export const GOAL_ITEM_TEXT_LIMIT = 200;
 
 export function dateOnly(value) {
   if (typeof value !== "string" || !/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -11,6 +14,25 @@ export function dateOnly(value) {
 
 export function notesText(value) {
   return typeof value === "string" ? clipText(value.trim(), NOTES_LIMIT) : "";
+}
+
+export function goalText(value) {
+  return typeof value === "string" ? clipText(value.trim(), GOAL_TEXT_LIMIT) : "";
+}
+
+export function goalItems(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const items = [];
+  for (const raw of value) {
+    if (typeof raw !== "string") continue;
+    const text = clipText(raw.trim(), GOAL_ITEM_TEXT_LIMIT);
+    if (!text || seen.has(text)) continue;
+    seen.add(text);
+    items.push(text);
+    if (items.length >= GOAL_ITEM_LIMIT) break;
+  }
+  return items;
 }
 
 export function normalizeProjects(value) {
@@ -27,6 +49,8 @@ export function normalizeProjects(value) {
       id: project.id,
       name,
       notes: notesText(project.notes),
+      goal: goalText(project.goal),
+      done: goalItems(project.done),
       dueDate: dateOnly(project.dueDate),
       workspaceId: duplicateBinding ? null : workspaceId,
       archived,

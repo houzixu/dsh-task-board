@@ -36,7 +36,7 @@ import { llmOf } from "./native-llm.mjs";
 import { badRequest, classifyError, clipText, conflict, decodeId, isStringArray, json, notFound, readBody } from "./http.mjs";
 import { titleMergeScore } from "./titles.mjs";
 import { editRelation, issueKey } from "./task-relations.mjs";
-import { dateOnly, notesText, NOTES_LIMIT, PROJECT_NAME_LIMIT } from "./projects.mjs";
+import { dateOnly, goalItems, goalText, notesText, NOTES_LIMIT, PROJECT_NAME_LIMIT } from "./projects.mjs";
 import { createQuickChat } from "./quick-chat.mjs";
 import {
   ACCEPTANCE_TEXT_LIMIT,
@@ -2887,6 +2887,8 @@ export function createKanbanService({ ctx, aiScanMaxMs, aiCatalogTimeoutMs } = {
     if (Object.hasOwn(patch, "name")) next.name = clipText(typeof patch.name === "string" ? patch.name.trim() : "", PROJECT_NAME_LIMIT);
     if (!next.name) throw badRequest(t("请输入项目名称"));
     if (Object.hasOwn(patch, "notes")) next.notes = planningNotes(patch.notes);
+    if (Object.hasOwn(patch, "goal")) next.goal = goalText(patch.goal);
+    if (Object.hasOwn(patch, "done")) next.done = goalItems(patch.done);
     if (Object.hasOwn(patch, "dueDate")) next.dueDate = planningDate(patch.dueDate);
     if (typeof patch.archived === "boolean") next.archived = patch.archived;
     if (Object.hasOwn(patch, "workspaceId") && patch.workspaceId !== next.workspaceId) {
@@ -2930,7 +2932,7 @@ export function createKanbanService({ ctx, aiScanMaxMs, aiCatalogTimeoutMs } = {
   const ops = {
     "project.create"(payload) {
       const project = updateProject({
-        id: `p_${randomUUID()}`, name: "", notes: "", dueDate: null, workspaceId: null, archived: false,
+        id: `p_${randomUUID()}`, name: "", notes: "", goal: "", done: [], dueDate: null, workspaceId: null, archived: false,
       }, payload);
       state.projects.push(project);
       return project;

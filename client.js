@@ -600,6 +600,11 @@ window.__ModuleLoader__.load({
   "原工作区（不可用）": "Original workspace (unavailable)",
   "自建项目可以组织不同工作区的任务。选定来源后，该工作区未来自动建卡时也会归入此项目。": "Custom projects can organize tasks across workspaces. Selecting a source automatically assigns its future cards to this project.",
   "项目备注": "Project notes",
+  "项目目标": "Project goal",
+  "完成标准": "Definition of done",
+  "为什么做、做到什么程度算成功": "Why this project exists and what success looks like",
+  "每行一条，做到这些就算完成": "One per line; meeting all of them means done",
+  "完成标准（{0}）": "Definition of done ({0})",
   "归档项目（保留任务）": "Archive project (keep tasks)",
   "保存项目": "Save project",
   "当前看板版本不支持快聊": "This board version does not support quick chat",
@@ -1928,6 +1933,7 @@ window.__ModuleLoader__.load({
       get name() { return t("项目名称"); }, get title() { return t("标题"); }, get goal() { return t("目标"); }, get acceptanceCriteria() { return t("验收条件"); },
       get projectId() { return t("项目"); }, get notes() { return t("备注"); }, get dueDate() { return t("到期日"); }, get status() { return t("状态"); }, get priority() { return t("优先级"); },
       get progress() { return t("进度"); }, get archived() { return t("归档"); }, get workspaceId() { return t("自动归入的工作区"); },
+      get doneText() { return t("完成标准"); },
     };
 
     function DraftConflict({ fields, onResolve }) {
@@ -3548,6 +3554,9 @@ button.sk-task-row-main{cursor:pointer}
 .sk-project-metrics,.sk-chat-status{font-size:12px;color:var(--sk-ink-2)}
 .sk-project-card progress{width:100%;height:6px;accent-color:var(--sk-green)}
 .sk-project-note{font-size:13px;line-height:1.5;max-height:8em;overflow:auto}
+.sk-project-goal{font-size:13px;line-height:1.55;color:var(--sk-ink-2);white-space:pre-wrap;max-height:6em;overflow:auto}
+.sk-project-done summary{cursor:pointer;font-size:12px;color:var(--sk-ink-3)}
+.sk-project-done ul{margin:6px 0 0 16px;padding:0;font-size:12px;line-height:1.5;color:var(--sk-ink-2)}
 .sk-project-archive{margin-top:16px}
 .sk-project-archive .sk-project-grid{margin-top:10px}
 .sk-edit-conflict{display:grid;gap:8px;color:var(--sk-ink-2);font-size:12px;line-height:1.5;padding:9px 0}
@@ -6826,6 +6835,10 @@ button.sk-task-row-main{cursor:pointer}
           members.length ? h("progress", { value: completed, max: members.length, "aria-label": t("{0} 完成进度", [project.name]) }) : null,
           project.dueDate ? h("p", { className: "sk-project-metrics" }, dueLabel({ ...project,
             status: members.length > 0 && completed === members.length ? "done" : "backlog" }, today)) : null,
+          project.goal ? h("p", { className: "sk-project-goal", title: project.goal }, project.goal) : null,
+          project.done?.length ? h("details", { className: "sk-project-done" },
+            h("summary", null, t("完成标准（{0}）", [project.done.length])),
+            h("ul", null, project.done.map((item, index) => h("li", { key: index }, item)))) : null,
           project.notes ? h("p", { className: "sk-project-note sk-preserve-lines" }, project.notes) : null,
           h("div", { className: "sk-inline-actions" },
             h("button", { type: "button", className: "sk-btn", "aria-label": t("查看项目时间线 {0}", [project.name]), onClick: () => open("timeline") }, t("时间线")),
@@ -7567,6 +7580,7 @@ button.sk-task-row-main{cursor:pointer}
     function ProjectModal({ project, workspaces, onClose, onSave, onChanged }) {
       const values = {
         name: project?.name || "", notes: project?.notes || "", dueDate: project?.dueDate || "",
+        goal: project?.goal || "", doneText: (project?.done || []).join("\n"),
         workspaceId: project?.workspaceId || "", archived: project?.archived === true,
       };
       const base = React.useRef({ values, revision: project?.updatedAt });
@@ -7589,16 +7603,24 @@ button.sk-task-row-main{cursor:pointer}
       React.useEffect(() => {
         if (project && !busy && base.current.revision !== project.updatedAt && !changes.conflicts.length) reconcile(true);
       }, [project?.updatedAt, draft, busy]);
+      const splitDone = (text) => String(text || "").split("\n").map((line) => line.trim()).filter(Boolean);
       const save = async (event) => {
         event.preventDefault();
         if (busy || changes.conflicts.length || !draft.name.trim()) return;
         setBusy(true);
         setError("");
+        const payload = { ...draft, done: splitDone(draft.doneText) };
+        delete payload.doneText;
         try {
-          if (!project) await command("project.create", draft);
-          else if (Object.keys(changes.patch).length) await command("project.update", {
-            id: project.id, patch: changes.patch, expectedUpdatedAt: project.updatedAt,
-          });
+          if (!project) await command("project.create", payload);
+          else if (Object.keys(changes.patch).length) {
+            const patch = Object.fromEntries(Object.keys(changes.patch).map((field) => field === "doneText"
+              ? ["done", payload.done]
+              : [field, payload[field]]));
+            await command("project.update", {
+              id: project.id, patch, expectedUpdatedAt: project.updatedAt,
+            });
+          }
           await onSave();
         } catch (cause) {
           setError(cause.message);
@@ -7624,6 +7646,10 @@ button.sk-task-row-main{cursor:pointer}
             h("p", { className: "sub" }, t("自建项目可以组织不同工作区的任务。选定来源后，该工作区未来自动建卡时也会归入此项目。")),
             h("label", { className: "sk-field" }, t("项目备注"), h("textarea", { className: "sk-textarea", rows: 4,
               maxLength: TEXT_LIMITS.notes, value: draft.notes, onChange: set("notes") })),
+            h("label", { className: "sk-field" }, t("项目目标"), h("textarea", { className: "sk-textarea", rows: 3,
+              maxLength: 2000, placeholder: t("为什么做、做到什么程度算成功"), value: draft.goal, onChange: set("goal") })),
+            h("label", { className: "sk-field" }, t("完成标准"), h("textarea", { className: "sk-textarea", rows: 4,
+              placeholder: t("每行一条，做到这些就算完成"), value: draft.doneText, onChange: set("doneText") })),
             project ? h("label", { className: "sk-inline-actions" }, h("input", { type: "checkbox", checked: draft.archived,
               onChange: (event) => setDraft((value) => ({ ...value, archived: event.target.checked })) }), t("归档项目（保留任务）")) : null,
             changes.conflicts.length ? h(DraftConflict, { fields: changes.conflicts, onResolve: reconcile }) : null,

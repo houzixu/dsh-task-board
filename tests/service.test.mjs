@@ -319,10 +319,12 @@ test("projects own manual planning fields, bulk assignment and future automatic 
   const oldTask = (await request(service, {})).json.tasks[0];
   assert.equal(oldTask.projectId, null);
   const created = await command(service, "project.create", {
-    name: "发布", notes: "项目背景", dueDate: "2028-02-29", workspaceId: "ws-demo",
+    name: "发布", notes: "项目背景", goal: "  把产品发出去  ", done: [" 可安装 ", "可安装", "可验证"],
+    dueDate: "2028-02-29", workspaceId: "ws-demo",
   });
   assert.equal(created.status, 200);
   const project = created.json.data;
+  assert.deepEqual([project.goal, project.done], ["把产品发出去", ["可安装", "可验证"]]);
   assert.equal((await command(service, "project.create", { name: "重复绑定", workspaceId: "ws-demo" })).status, 409);
   assert.equal((await command(service, "project.update", { id: project.id, expectedUpdatedAt: "stale", patch: { name: "过期" } })).status, 409);
   assert.equal((await command(service, "task.update", { id: oldTask.id, patch: { dueDate: "2027-02-29" } })).status, 400);
@@ -333,6 +335,10 @@ test("projects own manual planning fields, bulk assignment and future automatic 
   assert.equal(patched.status, 200);
   assert.equal((await command(service, "task.batch", { ids: [oldTask.id, "missing"], projectId: project.id })).status, 404);
   assert.equal((await request(service, {})).json.tasks[0].projectId, null);
+  const retargeted = await command(service, "project.update", { id: project.id, expectedUpdatedAt: project.updatedAt,
+    patch: { goal: "改成新目标", done: ["A", " ", "B", "A"] } });
+  assert.equal(retargeted.status, 200);
+  assert.deepEqual([retargeted.json.data.goal, retargeted.json.data.done], ["改成新目标", ["A", "B"]]);
   assert.equal((await command(service, "task.batch", { ids: [oldTask.id], projectId: project.id })).status, 200);
 
   seedSessionHome(home, { sessionId: "sess-beta", title: "Prepare separate docs" });
@@ -340,13 +346,14 @@ test("projects own manual planning fields, bulk assignment and future automatic 
   await waitForScan(service);
   const saved = createStore({ dshHome: home }).load().state;
   assert.equal(saved.projects[0].notes, "项目背景");
+  assert.deepEqual([saved.projects[0].goal, saved.projects[0].done], ["改成新目标", ["A", "B"]]);
   const old = saved.tasks.find((item) => item.id === oldTask.id);
   const automatic = saved.tasks.find((item) => item.primarySessionId === "sess-beta");
   assert.equal(automatic?.projectId, project.id);
   assert.deepEqual([old.projectId, old.notes, old.dueDate], [project.id, "手工备注\n第二行", "2028-02-28"]);
   const backup = (await request(service, { route: "/export" })).json.state;
   assert.equal(createStore({ dshHome: home }).readBackup(backup).projects[0].id, project.id);
-  const archived = await command(service, "project.update", { id: project.id, expectedUpdatedAt: project.updatedAt, patch: { archived: true } });
+  const archived = await command(service, "project.update", { id: project.id, expectedUpdatedAt: retargeted.json.data.updatedAt, patch: { archived: true } });
   assert.equal(archived.json.data.archived, true);
   assert.equal((await command(service, "task.create", { title: "不合法", projectId: project.id })).status, 400);
   assert.equal((await request(service, {})).json.tasks.find((item) => item.id === oldTask.id).projectId, project.id);
