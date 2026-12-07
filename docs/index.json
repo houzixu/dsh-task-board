@@ -71,6 +71,18 @@
       },
       "versions": [
         {
+          "version": "0.13.1",
+          "publishTimestamp": 1796604143,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/houzixu/dsh-task-board",
+            "commit": "ec81c31e3378d2b1be54c2377de001ec7f29e353"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.5 <0.3.0"
+          }
+        },
+        {
           "version": "0.12.0",
           "publishTimestamp": 1796361274,
           "source": {

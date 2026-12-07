@@ -1199,4 +1199,8 @@ export default Object.freeze({
   "请先填写项目目标": "Fill in the project goal first",
   "AI 暂不可用，请先在设置里启用 AI 并确认模型路由": "AI is unavailable. Enable AI in settings and check the model route first.",
   "拆解失败：": "Breakdown failed: ",
+  "已打开原会话，提示词已复制，直接粘贴发送即可": "Opened the original session; the prompt is copied — paste and send it.",
+  "已打开原会话，请手动复制提示词": "Opened the original session; copy the prompt manually.",
+  "无法自动打开原会话": "Could not open the original session automatically.",
+  "提示词已复制，请新建会话后粘贴发送": "Prompt copied; create a new session and paste it there.",
 });

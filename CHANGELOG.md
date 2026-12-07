@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-07
+
+### 修复
+- 「继续任务」的「关联会话」现在会真正打开原会话并复制提示词，不再依赖 DSH 不存在的 `placeDraft`/`prepareSession` 接口，也不会再被迫新建会话。
+- 任务抽屉「会话与任务关系」里的「打开」按钮改用 DSH 注入的 `openSession`，能直接跳回原会话。
+- 「新会话」路径在没有放置接口时给出明确提示：提示词已复制，可新建会话后粘贴发送。
+
 ## [0.13.0] - 2026-12-04
 
 ### 新增

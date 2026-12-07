@@ -1209,7 +1209,11 @@ window.__ModuleLoader__.load({
   "注意：上一次输出不是合法 JSON。请严格输出完整闭合的 JSON 对象：{\"summary\":\"...\",\"tasks\":[...]}，不要 markdown 代码块。": "Note: your previous output was not valid JSON. Output one complete JSON object strictly: {\"summary\":\"...\",\"tasks\":[...]} with no markdown code block.",
   "请先填写项目目标": "Fill in the project goal first",
   "AI 暂不可用，请先在设置里启用 AI 并确认模型路由": "AI is unavailable. Enable AI in settings and check the model route first.",
-  "拆解失败：": "Breakdown failed: "
+  "拆解失败：": "Breakdown failed: ",
+  "已打开原会话，提示词已复制，直接粘贴发送即可": "Opened the original session; the prompt is copied — paste and send it.",
+  "已打开原会话，请手动复制提示词": "Opened the original session; copy the prompt manually.",
+  "无法自动打开原会话": "Could not open the original session automatically.",
+  "提示词已复制，请新建会话后粘贴发送": "Prompt copied; create a new session and paste it there."
 });
     const createTranslator = function createTranslator(catalog, language = "en") {
   return function translate(source, values = []) {
@@ -4591,7 +4595,23 @@ button.sk-task-row-main{cursor:pointer}
       const [busy, setBusy] = React.useState("");
       const [note, setNote] = React.useState("");
       const sessions = task.sessions?.length ? task.sessions : session.sessionId ? [{ id: session.sessionId, title: session.title }] : [];
-      const sessionId = sessions.some((item) => item.id === selectedId) ? selectedId : session.sessionId;
+      // 未关联会话的卡：列出最近会话供选择，直接打开原对话继续。
+      const [catalogSessions, setCatalogSessions] = React.useState([]);
+      const targetTouched = React.useRef(false);
+      React.useEffect(() => {
+        if (sessions.length) return undefined;
+        let cancelled = false;
+        apiRequest("/sessions?q=").then((res) => {
+          if (cancelled) return;
+          const list = ((res && res.sessions) || []).slice(0, 30);
+          setCatalogSessions(list);
+          // 有历史会话时默认落在「原会话」，仍可一键切到新会话。
+          if (list.length && !targetTouched.current) setTarget((prev) => (prev === "newSession" ? "session" : prev));
+        }).catch(() => {});
+        return () => { cancelled = true; };
+      }, [sessions.length]);
+      const choices = sessions.length ? sessions : catalogSessions;
+      const sessionId = choices.some((item) => item.id === selectedId) ? selectedId : (choices[0]?.id || session.sessionId);
       // 用户改过 textarea 后，切换「原会话 / 新会话」不能丢编辑内容；提示词模板本身与 target 无关。
       const dirtyRef = React.useRef(false);
       const promptKeyRef = React.useRef("");
@@ -4669,9 +4689,10 @@ button.sk-task-row-main{cursor:pointer}
         setBusy("place");
         try {
           if (target === "newSession") {
-            const placement = await host.prepareSession?.(workspaceId, prompt);
+            const placement = host.prepareSession ? await host.prepareSession(workspaceId, prompt) : null;
             if (!placement?.sessionId || placement.result !== "applied") {
-              await toastCopiedOrManual(placement?.result === "preserved" ? t("新会话已有草稿") : t("未能确认草稿放置"));
+              // DSH 没有提供“带草稿新建会话”的接口：复制提示词，由用户新建会话后粘贴。
+              await toastCopiedOrManual(t("提示词已复制，请新建会话后粘贴发送"));
               return;
             }
             try {
@@ -4685,21 +4706,22 @@ button.sk-task-row-main{cursor:pointer}
             onDone?.();
             return;
           }
-          const result = host.placeDraft ? await host.placeDraft(sessionId, prompt) : { ok: false, reason: "missing" };
-          if (result && result.ok) {
-            const state = result.result;
-            if (state === "applied") {
-              pushToast(t("提示词已放入输入框，确认后发送"), "info");
-              onClose();
-              if (onDone) onDone();
-            } else if (state === "preserved") {
-              await toastCopiedOrManual(t("输入框已有草稿，已保留原草稿"));
-            } else {
-              await toastCopiedOrManual(t("会话输入框未就绪"));
-            }
-            return;
+          // DSH 没有“把文本放进已有会话输入框”的接口：打开原会话 + 复制提示词，由用户粘贴发送。
+          const openLinked = typeof ctxProps?.openSession === "function" ? ctxProps.openSession : null;
+          let opened = false;
+          try { opened = openLinked ? openLinked(sessionId) !== false : false; } catch { opened = false; }
+          if (opened && !sessions.length && sessionId) {
+            // 从最近会话里选的：顺手关联到当前卡，下次直接默认原会话。
+            try { await command("task.linkSession", { id: task.id, sessionId }); } catch {}
           }
-          await toastCopiedOrManual(t("会话联动不可用"));
+          const copiedHere = await copyToClipboard(prompt);
+          if (opened) {
+            pushToast(copiedHere ? t("已打开原会话，提示词已复制，直接粘贴发送即可") : t("已打开原会话，请手动复制提示词"), copiedHere ? "info" : "error");
+          } else {
+            await toastCopiedOrManual(t("无法自动打开原会话"));
+          }
+          onClose();
+          if (onDone) onDone();
         } catch (cause) {
           pushToast(t("放入会话失败：") + cause.message, "error");
         } finally {
@@ -4738,22 +4760,22 @@ button.sk-task-row-main{cursor:pointer}
               h("select", { className: "sk-select", value: workspaceId, disabled: !!busy, onChange: (event) => setWorkspaceId(event.target.value) },
                 h("option", { value: "" }, t("选择工作区")),
                 (workspaces || []).filter((item) => !item.synthetic || item.id === task.workspaceId)
-                  .map((item) => h("option", { key: item.id, value: item.id }, item.title)))) : sessions.length > 1
+                  .map((item) => h("option", { key: item.id, value: item.id }, item.title)))) : choices.length > 0
               ? h("label", { className: "sk-field" }, t("目标会话"),
                   h("select", { className: "sk-select", value: sessionId, disabled: !!busy, onChange: (event) => setSelectedId(event.target.value) },
-                    sessions.map((item) => h("option", { key: item.id, value: item.id }, item.title || item.id)))) : null,
+                    choices.map((item) => h("option", { key: item.id, value: item.id }, (item.title || item.id) + (item.workspaceTitle ? " · " + item.workspaceTitle : ""))))) : null,
             h(
               "div",
               { className: "sk-continue-target", role: "group", "aria-label": t("提示词放入位置") },
               h(
                 "button",
-                { type: "button", "aria-pressed": target === "session", disabled: !!busy || !sessionId, className: target === "session" ? "is-on" : "", onClick: () => setTarget("session") },
+                { type: "button", "aria-pressed": target === "session", disabled: !!busy || !sessionId, className: target === "session" ? "is-on" : "", onClick: () => { targetTouched.current = true; setTarget("session"); } },
                 t("关联会话"),
-                h("small", null, sessions.find((item) => item.id === sessionId)?.title || t("来源会话")),
+                h("small", null, choices.find((item) => item.id === sessionId)?.title || t("来源会话")),
               ),
               h(
                 "button",
-                { type: "button", "aria-pressed": target === "newSession", disabled: !!busy, className: target === "newSession" ? "is-on" : "", onClick: () => setTarget("newSession") },
+                { type: "button", "aria-pressed": target === "newSession", disabled: !!busy, className: target === "newSession" ? "is-on" : "", onClick: () => { targetTouched.current = true; setTarget("newSession"); } },
                 t("新会话"),
                 h("small", null, workspaces?.find((item) => item.id === workspaceId)?.title || t("选择工作区")),
               ),
@@ -4887,7 +4909,8 @@ button.sk-task-row-main{cursor:pointer}
         (task.sessions || []).map((entry) => h("div", { className: "sk-management-row", key: entry.id },
           h("span", null, entry.title || entry.id, entry.id === task.primarySessionId ? t(" · 主会话") : "", entry.continuedAt ? t(" · 续做") : ""),
           h("button", { className: "sk-btn", type: "button", onClick: () => {
-            if (!host.openSession?.(entry.id)) pushToast(t("当前无法打开会话"), "error");
+            const open = typeof ctxProps?.openSession === "function" ? ctxProps.openSession : host.openSession;
+            if (typeof open !== "function" || open(entry.id) === false) pushToast(t("当前无法打开会话"), "error");
           } }, t("打开")),
           entry.id !== task.primarySessionId ? h("button", { className: "sk-btn", type: "button", disabled: busy,
             onClick: () => call("task.linkSession", { sessionId: entry.id, primary: true }, t("主会话已更新")) }, t("设为主会话")) : null,
